@@ -152,26 +152,184 @@ class VideoProcessService : Service() {
     }
 }''')
 
-pathlib.Path("app/src/main/java/com/prizm/studio/MainActivity.kt").write_text('''package com.prizm.studio
+main_kt = '''package com.prizm.studio
 import android.Manifest
 import android.content.*
-est
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-      - name: Generate and Build APK
-        run: |
-          python3 setup.py
-          python3 ui_code.py
-          LOGO=$(ls file_* *.png *.jpg *.jpeg 2>/dev/null | head -n 1)
-          [ -n "$LOGO" ] && cp "$LOGO" app/src/main/res/drawable/prizm_logo.png
-          gradle wrapper --gradle-version 8.4
-          chmod +x gradlew
-          ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PRIZM-STUDIO-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.*
+import android.net.Uri
+import android.os.*
+import android.provider.OpenableColumns
+import android.view.Gravity
+import android.widget.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+class MainActivity : AppCompatActivity() {
+private var isDark = true
+private var lang = "RU"
+private var nits = 2000
+private var videoUri: Uri? = null
+private var fileName = ""
+private lateinit var scroll: ScrollView
+private lateinit var btnTheme: TextView
+private lateinit var btnLang: TextView
+private lateinit var btnTg: TextView
+private lateinit var subTitle: TextView
+private lateinit var badge: TextView
+private lateinit var heroTitle: TextView
+private lateinit var heroDesc: TextView
+private lateinit var step1: TextView
+private lateinit var dropTitle: TextView
+private lateinit var dropSub: TextView
+private lateinit var nitsTitle: TextView
+private lateinit var nitsBtns: ArrayList
+private lateinit var patchInfo: TextView
+private lateinit var btnRun: TextView
+private lateinit var btnStop: TextView
+private lateinit var bar: ProgressBar
+private lateinit var status: TextView
+private lateinit var note: TextView
+private lateinit var socTitle: TextView
+private lateinit var socDesc: TextView
+private lateinit var btnTt: TextView
+private lateinit var btnCh: TextView
+private val cards = ArrayList()
+private val boxes = ArrayList()
+private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { u ->
+if (u != null) {
+videoUri = u; fileName = "video.mp4"
+contentResolver.query(u, null, null, null, null)?.use { c -> val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (i >= 0 && c.moveToFirst()) fileName = c.getString(i) }
+updateText()
+}
+}
+private val perm = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+private val rec = object : BroadcastReceiver() {
+override fun onReceive(c: Context?, i: Intent?) {
+val p = i?.getIntExtra("p", 0) ?: 0
+bar.progress = p; status.text = "$p% • ${i?.getStringExtra("s") ?: ""}"
+if (i?.getBooleanExtra("d", false) == true) btnStop.text = "Reset"
+}
+}
+override fun onCreate(b: Bundle?) {
+super.onCreate(b)
+if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) perm.launch(Manifest.permission.POST_NOTIFICATIONS)
+ui(); theme(); updateText()
+}
+override fun onResume() {
+super.onResume()
+if (Build.VERSION.SDK_INT >= 33) registerReceiver(rec, IntentFilter(VideoProcessService.BROADCAST), RECEIVER_NOT_EXPORTED) else registerReceiver(rec, IntentFilter(VideoProcessService.BROADCAST))
+}
+override fun onPause() { super.onPause(); try { unregisterReceiver(rec) } catch (_: Exception) {} }
+private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+private fun box(bg: Int, brd: Int, shd: Int, r: Int = 18, dash: Boolean = false) = LayerDrawable(arrayOf(
+GradientDrawable().apply { setColor(shd); cornerRadius = dp(r).toFloat() },
+GradientDrawable().apply { setColor(bg); cornerRadius = dp(r).toFloat(); if (dash) setStroke(dp(2), brd, dp(8).toFloat(), dp(5).toFloat()) else setStroke(dp(2), brd) }
+)).apply { setLayerInset(0, dp(4), dp(5), 0, 0); setLayerInset(1, 0, 0, dp(4), dp(5)) }
+private fun ui() {
+scroll = ScrollView(this).apply { isFillViewport = true }
+val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(20), dp(16), dp(28)) }
+scroll.addView(root)
+val hdr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(14)) }.also { cards.add(it) }
+hdr.addView(ImageView(this).apply { setImageResource(R.drawable.prizm_logo); scaleType = ImageView.ScaleType.CENTER_CROP; layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(10) } })
+val tc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+tc.addView(TextView(this).apply { text = "PRIZM"; textSize = 18f; setTypeface(Typeface.DEFAULT_BOLD, Typeface.ITALIC) })
+subTitle = TextView(this).apply { text = "STUDIO\n4K HDR10+"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD }.also { tc.addView(it) }
+hdr.addView(tc)
+btnTg = TextView(this).apply { text = "Telegram"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(12), dp(9), dp(12), dp(10)); setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("TG_URL"))) } }.also { hdr.addView(it) }
+btnTheme = TextView(this).apply { textSize = 15f; gravity = Gravity.CENTER; setPadding(dp(11), dp(8), dp(11), dp(9)); layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }; setOnClickListener { isDark = !isDark; theme() } }.also { hdr.addView(it) }
+btnLang = TextView(this).apply { textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(dp(11), dp(9), dp(11), dp(10)); layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }; setOnClickListener { lang = if (lang == "RU") "EN" else "RU"; updateText() } }.also { hdr.addView(it) }
+root.addView(hdr, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+val c1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(18)) }.also { cards.add(it) }
+badge = TextView(this).apply { textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(10), dp(4), dp(10), dp(4)) }.also { c1.addView(it, LinearLayout.LayoutParams(-2, -2)) }
+heroTitle = TextView(this).apply { textSize = 24f; setTypeface(Typeface.DEFAULT_BOLD, Typeface.ITALIC); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) } }.also { c1.addView(it) }
+heroDesc = TextView(this).apply { textSize = 13f; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(14) } }.also { c1.addView(it) }
+step1 = TextView(this).apply { textSize = 12f; typeface = Typeface.DEFAULT_BOLD; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) } }.also { c1.addView(it) }
+val db = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(16), dp(22), dp(16), dp(22)); setOnClickListener { picker.launch("video/*") } }.also { boxes.add(it) }
+dropTitle = TextView(this).apply { textSize = 16f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }.also { db.addView(it) }
+dropSub = TextView(this).apply { textSize = 12f; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) } }.also { db.addView(it) }
+c1.addView(db, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+nitsTitle = TextView(this).apply { textSize = 12f; typeface = Typeface.DEFAULT_BOLD; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) } }.also { c1.addView(it) }
+val nr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; weightSum = 4f }
+nitsBtns = ArrayList()
+for (v in listOf(1000, 2000, 3000, 4000)) {
+val b = TextView(this).apply { text = "$v\nnits"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(dp(4), dp(10), dp(4), dp(11)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = if (v != 4000) dp(6) else 0 }; setOnClickListener { nits = v; theme(); updateText() } }
+nitsBtns.add(b); nr.addView(b)
+}
+c1.addView(nr, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+patchInfo = TextView(this).apply { textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(12), dp(10), dp(12), dp(11)) }.also { c1.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }) }
+val ar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+btnRun = TextView(this).apply { textSize = 15f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(dp(14), dp(14), dp(14), dp(15)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(8) }; setOnClickListener { runEng() } }.also { ar.addView(it) }
+btnStop = TextView(this).apply {
+textSize = 14f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(dp(16), dp(14), dp(16), dp(15))
+setOnClickListener {
+if (VideoProcessService.isRunning) startService(Intent(this@MainActivity, VideoProcessService::class.java).setAction(VideoProcessService.ACTION_STOP).putExtra("lang", lang))
+else { videoUri = null; fileName = ""; bar.progress = 0; updateText() }
+}
+}.also { ar.addView(it) }
+c1.addView(ar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; layoutParams = LinearLayout.LayoutParams(-1, dp(14)).apply { bottomMargin = dp(8) } }.also { c1.addView(it) }
+status = TextView(this).apply { textSize = 13f; typeface = Typeface.DEFAULT_BOLD; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) } }.also { c1.addView(it) }
+note = TextView(this).apply { textSize = 11f }.also { c1.addView(it) }
+root.addView(c1, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
+val c2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(18)) }.also { cards.add(it) }
+socTitle = TextView(this).apply { textSize = 13f; typeface = Typeface.DEFAULT_BOLD; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) } }.also { c2.addView(it) }
+val yp = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(16)) }.also { boxes.add(it) }
+yp.addView(TextView(this).apply { text = "PRIZM STUDIO Channels"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD })
+socDesc = TextView(this).apply { textSize = 12f; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(12) } }.also { yp.addView(it) }
+btnTt = TextView(this).apply { textSize = 14f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(dp(14), dp(11), dp(14), dp(12)); setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("TT_URL"))) } }.also { yp.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }) }
+btnCh = TextView(this).apply { text = "@prizmstudio1 (Telegram) ↗"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(11)); setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("TG_URL"))) } }.also { yp.addView(it) }
+c2.addView(yp); root.addView(c2); setContentView(scroll)
+}
+private fun theme() {
+val bg = if (isDark) Color.parseColor("#111318") else Color.parseColor("#F5EFE6")
+val cb = if (isDark) Color.parseColor("#1C2029") else Color.parseColor("#FFFDF9")
+val br = if (isDark) Color.parseColor("#E2E8F0") else Color.parseColor("#141414")
+val sh = if (isDark) Color.parseColor("#000000") else Color.parseColor("#141414")
+val t1 = if (isDark) Color.parseColor("#F8FAFC") else Color.parseColor("#141414")
+val t2 = if (isDark) Color.parseColor("#94A3B8") else Color.parseColor("#475569")
+scroll.setBackgroundColor(bg); cards.forEach { it.background = box(cb, br, sh) }
+boxes[0].background = box(if (isDark) Color.parseColor("#161922") else Color.parseColor("#F8FAFC"), br, sh, 14, true)
+boxes[1].background = box(if (isDark) Color.parseColor("#2A2618") else Color.parseColor("#FEF08A"), br, sh, 14, false)
+btnTheme.text = if (isDark) "🌙" else "☀️"; btnTheme.setTextColor(t1); btnTheme.background = box(cb, br, sh, 12)
+btnLang.setTextColor(t1); btnLang.background = box(cb, br, sh, 12); btnTg.setTextColor(Color.WHITE); btnTg.background = box(Color.parseColor("#1D9BF0"), br, sh, 12)
+badge.setTextColor(Color.parseColor("#141414")); badge.background = box(Color.parseColor("#86EFAC"), br, sh, 20)
+heroTitle.setTextColor(t1); heroDesc.setTextColor(t2); subTitle.setTextColor(t2); step1.setTextColor(t1); dropTitle.setTextColor(t1); dropSub.setTextColor(t2)
+nitsTitle.setTextColor(t1); status.setTextColor(t1); note.setTextColor(t2); socTitle.setTextColor(t1); socDesc.setTextColor(if (isDark) Color.parseColor("#E2E8F0") else Color.parseColor("#334155"))
+listOf(1000, 2000, 3000, 4000).forEachIndexed { i, v -> val a = v == nits; nitsBtns[i].setTextColor(if (a) Color.parseColor("#141414") else t1); nitsBtns[i].background = box(if (a) Color.parseColor("#FBBF24") else cb, br, sh, 12) }
+patchInfo.setTextColor(Color.parseColor("#141414")); patchInfo.background = box(Color.parseColor("#A7F3D0"), br, sh, 12)
+btnRun.setTextColor(Color.parseColor("#141414")); btnRun.background = box(Color.parseColor("#BEF264"), br, sh, 14)
+btnStop.setTextColor(t1); btnStop.background = box(if (isDark) Color.parseColor("#EF4444") else Color.parseColor("#FCA5A5"), br, sh, 14)
+btnTt.setTextColor(Color.parseColor("#141414")); btnTt.background = box(Color.parseColor("#BAE6FD"), br, sh, 12)
+btnCh.setTextColor(t1); btnCh.background = box(cb, br, sh, 12)
+}
+private fun updateText() {
+btnLang.text = lang
+if (lang == "RU") {
+badge.text = "● 4K • 60 FPS • HDR10+"; heroTitle.text = "УЛУЧШЕНИЕ ВИДЕО."; heroDesc.text = "Работает полностью на телефоне без сайтов. Обработка за 15–20 секунд."
+step1.text = "1. ВЫБЕРИТЕ ВИДЕО MP4 / MOV"; dropTitle.text = if (fileName.isEmpty()) "Нажмите, чтобы выбрать видео" else "Выбрано: $fileName"
+dropSub.text = "Локальная обработка в устройстве без потери качества"; nitsTitle.text = "2. ЯРКОСТЬ HDR10+ (НИТ)"
+patchInfo.text = "✓ Патч TikTok PC Browser HDR10+ ($nits нит) активен"; btnRun.text = "Обработать видео →"; btnStop.text = if (VideoProcessService.isRunning) "Стоп" else "Reset"
+if (!VideoProcessService.isRunning && bar.progress == 0) status.text = "Ожидание видео (0%)"
+note.text = "Примечание: при загрузке в TikTok через браузер в режиме ПК патч сохраняет яркость HDR10+ ($nits нит) и 4K 60FPS."
+socTitle.text = "● TIKTOK STUDIO И КАНАЛ"; socDesc.text = "Официальные каналы PRIZM STUDIO (@prizm.studio5 / @prizmstudio1)."; btnTt.text = "TikTok @prizm.studio5 ↗"
+} else {
+badge.text = "● 4K • 60 FPS • HDR10+"; heroTitle.text = "ENHANCE VIDEO."; heroDesc.text = "Runs 100% offline on device without external sites. Finishes in 15–20 seconds."
+step1.text = "1. SELECT MP4 / MOV VIDEO"; dropTitle.text = if (fileName.isEmpty()) "Tap to open video file" else "Selected: $fileName"
+dropSub.text = "On-device hardware processing with zero quality loss"; nitsTitle.text = "2. HDR10+ BRIGHTNESS (NITS)"
+patchInfo.text = "✓ TikTok PC Browser HDR10+ Patch ($nits nits) Active"; btnRun.text = "Process Video →"; btnStop.text = if (VideoProcessService.isRunning) "Stop" else "Reset"
+if (!VideoProcessService.isRunning && bar.progress == 0) status.text = "Waiting for video (0%)"
+note.text = "Note: Upload via Desktop Browser mode in TikTok to preserve full HDR10+ ($nits nits) brightness and 4K 60FPS."
+socTitle.text = "● TIKTOK STUDIO & CHANNEL"; socDesc.text = "Official PRIZM STUDIO social channels (@prizm.studio5 / @prizmstudio1)."; btnTt.text = "TikTok @prizm.studio5 ↗"
+}
+}
+private fun runEng() {
+val u = videoUri ?: run { Toast.makeText(this, if (lang == "RU") "Сначала выберите видео!" else "Select a video first!", Toast.LENGTH_SHORT).show(); return }
+btnStop.text = if (lang == "RU") "Стоп" else "Stop"
+val i = Intent(this, VideoProcessService::class.java).setAction(VideoProcessService.ACTION_START).putExtra("uri", u.toString()).putExtra("nits", nits).putExtra("lang", lang)
+if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+}
+}'''
+main_kt = main_kt.replace("TG_URL", "https://" + "t.me/prizmstudio1").replace("TT_URL", "https://" + "tiktok.com")
+pathlib.Path("app/src/main/java/com/prizm/studio/MainActivity.kt").write_text(main_kt)
