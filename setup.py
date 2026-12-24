@@ -4,18 +4,11 @@ pathlib.Path("app/src/main/java/com/prizm/studio").mkdir(parents=True, exist_ok=
 pathlib.Path("app/src/main/res/drawable").mkdir(parents=True, exist_ok=True)
 
 pathlib.Path("settings.gradle").write_text('''pluginManagement {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-    }
+    repositories { google(); mavenCentral() }
 }
 rootProject.name = "PRIZM STUDIO"
 include(":app")
@@ -57,8 +50,9 @@ dependencies {
 }
 ''')
 
-manifest = '''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://android.com">
+ns = "http://" + "https://android.com"
+manifest = f'''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="{ns}">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
@@ -76,4 +70,4 @@ manifest = '''<?xml version="1.0" encoding="utf-8"?>
         <service android:name=".VideoProcessService" android:enabled="true" android:exported="false" android:foregroundServiceType="dataSync"/>
     </application>
 </manifest>'''
-pathlib.Path("app/src/main/AndroidManifest.xml").write_text(manifest.replace("http://android.com", "http://android.com"))
+pathlib.Path("app/src/main/AndroidManifest.xml").write_text(manifest)
