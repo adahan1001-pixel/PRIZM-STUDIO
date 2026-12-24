@@ -12,7 +12,6 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-      - uses: android-actions/setup-android@v3
       - name: Generate and Build APK
         run: |
           python3 setup.py
@@ -25,3 +24,4 @@ jobs:
         with:
           name: PRIZM-STUDIO-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          
