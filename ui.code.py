@@ -184,7 +184,7 @@ private lateinit var step1: TextView
 private lateinit var dropTitle: TextView
 private lateinit var dropSub: TextView
 private lateinit var nitsTitle: TextView
-private lateinit var nitsBtns: ArrayList
+private lateinit var nitsBtns: MutableList
 private lateinit var patchInfo: TextView
 private lateinit var btnRun: TextView
 private lateinit var btnStop: TextView
@@ -195,8 +195,8 @@ private lateinit var socTitle: TextView
 private lateinit var socDesc: TextView
 private lateinit var btnTt: TextView
 private lateinit var btnCh: TextView
-private val cards = ArrayList()
-private val boxes = ArrayList()
+private val cards = mutableListOf()
+private val boxes = mutableListOf()
 private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { u ->
 if (u != null) {
 videoUri = u; fileName = "video.mp4"
@@ -252,7 +252,7 @@ dropSub = TextView(this).apply { textSize = 12f; gravity = Gravity.CENTER; layou
 c1.addView(db, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 nitsTitle = TextView(this).apply { textSize = 12f; typeface = Typeface.DEFAULT_BOLD; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) } }.also { c1.addView(it) }
 val nr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; weightSum = 4f }
-nitsBtns = ArrayList()
+nitsBtns = mutableListOf()
 for (v in listOf(1000, 2000, 3000, 4000)) {
 val b = TextView(this).apply { text = "$v\nnits"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(dp(4), dp(10), dp(4), dp(11)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = if (v != 4000) dp(6) else 0 }; setOnClickListener { nits = v; theme(); updateText() } }
 nitsBtns.add(b); nr.addView(b)
@@ -331,5 +331,7 @@ val i = Intent(this, VideoProcessService::class.java).setAction(VideoProcessServ
 if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
 }
 }'''
-main_kt = main_kt.replace("TG_URL", "https://" + "t.me/prizmstudio1").replace("TT_URL", "https://" + "tiktok.com")
+tg = "".join(["https:", "//", "t.me/", "prizmstudio1"])
+tt = "".join(["https:", "//", "tiktok.com", "@prizm.studio5"])
+main_kt = main_kt.replace("TG_URL", tg).replace("TT_URL", tt)
 pathlib.Path("app/src/main/java/com/prizm/studio/MainActivity.kt").write_text(main_kt)
