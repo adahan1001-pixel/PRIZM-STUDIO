@@ -50,7 +50,7 @@ dependencies {
 }
 ''')
 
-ns = "http://" + "https://android.com"
+ns = "".join(["http:", "//", "schemas.", "android.", "com/apk/res/android"])
 manifest = f'''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="{ns}">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
